@@ -29,3 +29,7 @@ regex>=2024.11
 # Testing
 pytest>=8.3
 pytest-asyncio>=0.25
+
+# Data visualization (EDA)
+matplotlib>=3.8
+seaborn>=0.13
