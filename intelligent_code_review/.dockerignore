@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.pytest_cache/
+.git/
+artifacts/*.joblib
+artifacts/*.json
+*.egg-info/
+.mypy_cache/
+.ruff_cache/

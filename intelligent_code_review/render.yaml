@@ -1,0 +1,24 @@
+# =============================================
+# Render Blueprint configuration
+# https://render.com/docs/blueprint-spec
+# =============================================
+services:
+  - type: web
+    name: intelligent-code-review
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_WEBHOOK_SECRET
+        sync: false
+      - key: SERVICE_URL
+        sync: false
+    disk:
+      name: model-artifacts
+      mountPath: /app/artifacts
+      sizeGB: 1

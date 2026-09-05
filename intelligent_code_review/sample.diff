@@ -1,0 +1,29 @@
+diff --git a/app/auth.py b/app/auth.py
+index 1111111..2222222 100644
+--- a/app/auth.py
++++ b/app/auth.py
+@@ -1,14 +1,19 @@
+ def login(request):
+     username = request.get("username")
+     password = request.get("password")
+-    query = "SELECT * FROM users WHERE id=" + username
++    query = f"SELECT * FROM users WHERE user='{username}'"
+     conn = get_connection()
+-    rows = conn.execute(query)
+-    return rows.fetchall()
++    row = conn.execute(query).fetchone()
++    if row is None:
++        raise NotFound("user")
++    return row
+ 
++def reset_api_key(user):
++    API_KEY = "sk-test-1234567890abcdef"
++    conn = get_connection()
++    return conn.execute(
++        "UPDATE users SET api_key=? WHERE id=?",
++        (API_KEY, user.id),
++    )
+ def logout(request):
+     session.clear()
+-    logger.info("logout complete")
++    logger.info("session cleared")

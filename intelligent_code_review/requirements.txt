@@ -1,0 +1,31 @@
+fastapi>=0.115
+uvicorn[standard]>=0.34
+pydantic>=2.10
+pydantic-settings>=2.7
+httpx>=0.28
+python-multipart>=0.0.9
+
+# Static analysis
+bandit>=1.8
+pylint>=3.3
+radon>=6.0
+
+# AST / parsing
+astroid>=3.1
+
+# ML
+scikit-learn>=1.4
+joblib>=1.4
+pandas>=2.2
+numpy>=1.26
+
+# CLI
+pyyaml>=6.0
+typer>=0.15
+
+# Secrets detection (optional, used by custom rules)
+regex>=2024.11
+
+# Testing
+pytest>=8.3
+pytest-asyncio>=0.25
