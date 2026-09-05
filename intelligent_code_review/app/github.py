@@ -75,7 +75,10 @@ def parse_repo_url(repo_url: str) -> tuple[str, str]:
     match = REPO_PATTERN.search(repo_url)
     if not match:
         raise ValueError(f"Invalid repository URL: {repo_url}")
-    return match.group("owner"), match.group("repo")
+    repo = match.group("repo")
+    if repo.endswith(".git"):
+        repo = repo[:-4]
+    return match.group("owner"), repo
 
 
 class GitHubClient:
@@ -138,8 +141,29 @@ class GitHubClient:
         return resp.text
 
     async def fetch_repo_diff(self, repo_url: str, base: str, head: str) -> str:
-        """Return the unified diff between two refs using the compare API."""
+        """Return the unified diff between two refs using the compare API.
+
+        When ``base == head`` (e.g. a fresh repo with a single commit) we
+        fall back to the commit-diff endpoint, which yields the commit's own
+        diff (for the root commit that is the whole repository).
+        """
         owner, repo = parse_repo_url(repo_url)
+        if str(base).strip().lower() == str(head).strip().lower():
+            url = f"{self.base_url}/repos/{owner}/{repo}/commits/{head}"
+            async with httpx.AsyncClient(
+                timeout=self.timeout, headers=self._headers
+            ) as client:
+                resp = await client.get(
+                    url,
+                    headers={**self._headers, "Accept": "application/vnd.github.v3.diff"},
+                )
+            if resp.status_code >= 400:
+                raise GitHubError(
+                    f"Fetching commit diff for {head} failed: "
+                    f"{resp.status_code} {resp.text[:200]}"
+                )
+            return resp.text
+
         url = f"{self.base_url}/repos/{owner}/{repo}/compare/{base}...{head}"
         data = await self._get(url)
         # The compare endpoint gives structured data; reconstruct a diff-like text
