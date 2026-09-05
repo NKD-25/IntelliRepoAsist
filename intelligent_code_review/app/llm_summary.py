@@ -32,7 +32,10 @@ from app.schemas import LLMSummary
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "llama-3.3-70b-versatile"
+# Default chat model. Historically "llama-3.3-70b-versatile" (renamed/
+# removed by Groq); currently mapped to a strong, widely available model.
+# Check the live list: GET https://api.groq.com/openai/v1/models
+DEFAULT_MODEL = "openai/gpt-oss-120b"
 
 
 class LlmClient(ABC):
@@ -56,7 +59,8 @@ class FallbackClient(LlmClient):
 
 
 class GroqClient(LlmClient):
-    """LLM client for Groq (Llama 3.3 70B by default).
+    """LLM client for Groq (configurable model, defaults to the current
+    best general chat model on Groq; see DEFAULT_MODEL).
 
     Uses the OpenAI-compatible ``/chat/completions`` endpoint.
     """

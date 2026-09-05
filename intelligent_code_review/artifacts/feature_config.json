@@ -1,0 +1,33 @@
+{
+  "feature_names": [
+    "lines_added",
+    "lines_deleted",
+    "hunk_count",
+    "is_new_file",
+    "cyclomatic_complexity",
+    "nesting_depth",
+    "sloc",
+    "num_imports",
+    "num_functions",
+    "num_classes",
+    "risky_api_count",
+    "has_eval_exec",
+    "has_unsafe_yaml",
+    "has_hardcoded_secret",
+    "has_unsafe_deserialization",
+    "has_sql_injection",
+    "churn_30d",
+    "churn_90d",
+    "num_authors_30d",
+    "bug_count_6m",
+    "lines_ratio"
+  ],
+  "algorithm": "gradient_boosting",
+  "trained_sample_count": 269,
+  "class_distribution": {
+    "buggy": 60,
+    "clean": 209
+  },
+  "accuracy": 0.8333333333333334,
+  "roc_auc": 0.7708333333333334
+}

@@ -19,7 +19,7 @@ and also in `README.md`.
 - Runs static analysis (bandit, pylint, radon + custom AST rules) for
   security & quality issues.
 - An ML model scores every changed file with a **bug-proneness probability (0–1)**.
-- An LLM (Groq `llama-3.3-70b-versatile`) writes a plain-English summary and
+- An LLM (Groq, model set via `GROQ_MODEL`, e.g. `openai/gpt-oss-120b`) writes a plain-English summary and
   the top risks.
 - Delivered as a **FastAPI service**, a **CLI**, and a **GitHub webhook** that
   auto-comments on PRs.
@@ -60,8 +60,8 @@ FastAPI /review · /webhook/github · /health  ·  CLI: python -m review_cli
    radon + 5 custom AST detectors).
 3. **Build** an ML model that predicts per-file **bug-proneness (0–1)** with a
    documented heuristic fallback.
-4. **Generate** plain-English summaries and top risks with an LLM (Groq
-   Llama 3.3 70B), with an offline fallback.
+4. **Generate** plain-English summaries and top risks with an LLM (Groq,
+   model configurable via `GROQ_MODEL`), with an offline fallback.
 5. **Deliver** the system as a FastAPI service + CLI + GitHub webhook that
    auto-comments on PRs, fully Dockerized.
 
@@ -143,16 +143,16 @@ files are labeled `is_buggy=1`, other recent commits supply `is_buggy=0`.
 **Graphs (all in `presentation/graphs/`):**
 
 1. **`01_class_distribution.png`** — target balance.
-   *Obs:* buggy = **501 (33.4%)**, clean = **999 (66.6%)** → imbalanced,
+   *Obs:* buggy = **60 (22.3%)**, clean = **209 (77.7%)** → imbalanced,
    so training uses `class_weight='balanced'`.
 2. **`02_feature_histograms.png`** — distributions by class.
    *Obs:* buggy files skew to higher `lines_added`, `cyclomatic_complexity`,
    `churn_30d`, `risky_api_count`, `sloc`, `nesting_depth`. Clean files
    cluster at low values. Right-skewed columns (clipped at 98th %tile on plot).
 3. **`03_correlation_heatmap.png`** — feature correlation with target.
-   *Obs:* strongest `r` with `is_buggy`: `bug_count_6m` (0.199),
-   `cyclomatic_complexity` (0.199), `hunk_count` (0.173),
-   `risky_api_count` (0.160), `num_functions` (0.144). Features are only
+   *Obs:* strongest `r` with `is_buggy`: `num_functions` (0.147),
+   `cyclomatic_complexity` (0.143), `hunk_count` (0.108),
+   `lines_ratio` (0.106), `sloc` (0.099). Features are only
    mildly inter-correlated, so the model can use several jointly.
 4. **`04_boxplots_vs_target.png`** — buggy vs clean medians.
    *Obs:* buggy files show **higher median + longer upper tail** for
@@ -186,16 +186,16 @@ files are labeled `is_buggy=1`, other recent commits supply `is_buggy=0`.
 
 - Run EDA to print + screenshot the cleaned table:
   ```
-  python scripts/eda.py artifacts/dataset_demo.jsonl --outdir presentation/graphs
+  python scripts/eda.py artifacts/dataset.jsonl --outdir presentation/graphs
   ```
   → Section "5) FINAL PREPROCESSED SAMPLE (first 8 rows)" is the screenshot
   you paste into the slide (21 float features + `is_buggy`, no NaN,
-  1,500 × 25 shape).
-- Sample row (from the run):
+  269 × 25 shape).
+- Sample row (real data, from the run):
   ```
-  lines_added=46.0  lines_deleted=0.0  cyclomatic_complexity=7.0  sloc=17.0
-  risky_api_count=3.0  churn_30d=24.0  churn_90d=118.0  num_authors_30d=1.0
-  bug_count_6m=2.0  lines_ratio=1.0000  is_buggy=0
+  lines_added=2.0  lines_deleted=2.0  hunk_count=2.0  nesting_depth=9.0
+  cyclomatic_complexity=0.0  sloc=11.0  risky_api_count=0.0
+  churn_30d=0.0  churn_90d=0.0  bug_count_6m=0.0  lines_ratio=0.5  is_buggy=1
   ```
 - Artifacts after training: `artifacts/model.joblib`,
   `artifacts/feature_config.json` (feature names, algorithm, class dist,
@@ -208,8 +208,9 @@ files are labeled `is_buggy=1`, other recent commits supply `is_buggy=0`.
 - Built the **complete data pipeline** for the Intelligent Code Review
   Assistant: GitHub diff collection → structured parsing → static analysis →
   a clean, numeric 21-feature dataset with a binary `is_buggy` label.
-- Dataset is **cleaned, transformed and analysed** → **ready for ML model
-  development** (1,500 demo rows; scales to real repos).
+- Dataset is **cleaned, transformed and analysed** → **real data collected
+  from GitHub** (fastapi/fastapi, psf/requests, pallets/flask): 269 samples,
+  21 features, trained GradientBoosting reaches **0.833 test accuracy**.
 - EDA confirmed meaningful signals: buggy files have more churn, complexity,
   risk-API usage, and past bugs.
 - No missing values, no encoding needed (all numeric), duplicates handled,

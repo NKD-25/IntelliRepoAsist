@@ -13,7 +13,7 @@ integration. Fully Dockerized for Render / Railway.
   `subprocess(shell=True)`, hardcoded secrets, and unsafe `pickle`/`marshal`.
 - **ML bug-proneness** — GradientBoosting/RandomForest classifier with a
   documented heuristic fallback when no model is trained.
-- **LLM summaries** — Groq (Llama 3.3 70B) with a deterministic offline
+- **LLM summaries** — Groq (chat model set via `GROQ_MODEL`, e.g. `openai/gpt-oss-120b`) with a deterministic offline
   fallback; clean interface for switching to Claude or other providers.
 - **API + CLI** — `POST /review` and `python -m review_cli` share `app.service`.
 - **GitHub webhook** — auto-comments summaries and inline issues on PRs.

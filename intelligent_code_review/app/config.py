@@ -38,7 +38,9 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "info"
 
     # -- LLM --------------------------------------------------------------
-    GROQ_MODEL: str = "llama-3.3-70b-versatile"
+    # Update default as available models on Groq change. Test with:
+    #   GET https://api.groq.com/openai/v1/models
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
     LLM_TIMEOUT_SECONDS: float = 30.0
 
     # -- GitHub -----------------------------------------------------------

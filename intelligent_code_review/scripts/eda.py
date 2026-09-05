@@ -155,7 +155,11 @@ def make_graphs(df: pd.DataFrame, outdir: Path) -> None:
             "value": clipped,
             "class": df[target].map({1: "buggy", 0: "clean"}),
         })
-        sns.histplot(data=tmp, x="value", hue="class", kde=True,
+        # Constant columns (all-zero risk flags in small real datasets)
+        # make gaussian_kde singular, so only fit a KDE when there is
+        # more than one unique value.
+        use_kde = clipped.nunique() > 1
+        sns.histplot(data=tmp, x="value", hue="class", kde=use_kde,
                      ax=ax, bins=30, alpha=0.55)
         ax.set_title(f"{col} (98th pct clip)")
     fig.suptitle("Key numeric feature distributions by class", y=1.02)

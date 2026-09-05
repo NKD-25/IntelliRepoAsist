@@ -31,10 +31,13 @@ def test_heuristic_output_is_probability() -> None:
     assert isinstance(score, float)
 
 
-def test_model_version_without_artifacts() -> None:
+def test_model_version_without_artifacts(monkeypatch, tmp_path) -> None:
+    # Point the artifact search at an empty dir so this is deterministic
+    # even when a trained model.joblib exists in the real artifacts folder.
+    monkeypatch.setattr(model_api.settings, "MODEL_DIR", str(tmp_path))
     model_api.reset_model_for_tests()
     assert model_api.model_version() == "v1.0-heuristic"
-    assert model_api.model_info()["model_loaded"] is False or True  # robust to env
+    assert model_api.model_info()["model_loaded"] is False
 
 
 def test_predict_returns_float_in_unit_interval() -> None:

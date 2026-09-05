@@ -74,6 +74,12 @@ class GitHubCollector:
         self.headers = {"Authorization": f"Bearer {token}"} if token else {}
         self.headers["Accept"] = "application/vnd.github+json"
 
+    @classmethod
+    def _diff_headers(cls) -> dict[str, str]:
+        # GitHub ignores ?media_type for commit diffs; request a text patch
+        # with the dedicated Accept header instead.
+        return {"Accept": "application/vnd.github.v3.diff"}
+
     @staticmethod
     def _base_url(repo: str) -> str:
         repo = repo.strip().strip("/")
@@ -103,8 +109,7 @@ class GitHubCollector:
         try:
             resp = httpx.get(
                 url,
-                headers=self.headers,
-                params={"media_type": "patch"},
+                headers={**self.headers, **self._diff_headers()},
                 timeout=60,
             )
             resp.raise_for_status()

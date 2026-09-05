@@ -1,0 +1,4 @@
+repos:
+  - fastapi/fastapi
+  - psf/requests
+  - pallets/flask

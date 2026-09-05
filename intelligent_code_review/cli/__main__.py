@@ -116,6 +116,13 @@ def _print_fancy(result) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows cp1252 consoles mangle Unicode from the LLM; force UTF-8.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
     parser = _build_parser()
     args = parser.parse_args(argv)
     try:
