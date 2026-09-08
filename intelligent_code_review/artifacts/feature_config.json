@@ -23,11 +23,11 @@
     "lines_ratio"
   ],
   "algorithm": "gradient_boosting",
-  "trained_sample_count": 269,
+  "trained_sample_count": 2654,
   "class_distribution": {
-    "buggy": 60,
-    "clean": 209
+    "buggy": 918,
+    "clean": 1736
   },
-  "accuracy": 0.8333333333333334,
-  "roc_auc": 0.7708333333333334
+  "accuracy": 0.6779661016949152,
+  "roc_auc": 0.6766695902769077
 }

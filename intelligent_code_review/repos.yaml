@@ -2,3 +2,15 @@ repos:
   - fastapi/fastapi
   - psf/requests
   - pallets/flask
+  - pydantic/pydantic
+  - python/mypy
+  - django/django
+  - pandas-dev/pandas
+  - urllib3/urllib3
+  - pallets/click
+  - pypa/pip
+  - boto/boto3
+  - matplotlib/matplotlib
+  - scikit-learn/scikit-learn
+  - ansible/ansible
+  - psycopg/psycopg
