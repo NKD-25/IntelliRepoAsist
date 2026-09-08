@@ -1,4 +1,6 @@
 {
+  "model_version": "v1.0-trained",
+  "algorithm": "GradientBoostingClassifier",
   "feature_names": [
     "lines_added",
     "lines_deleted",
@@ -22,12 +24,7 @@
     "bug_count_6m",
     "lines_ratio"
   ],
-  "algorithm": "gradient_boosting",
-  "trained_sample_count": 2654,
-  "class_distribution": {
-    "buggy": 918,
-    "clean": 1736
-  },
-  "accuracy": 0.6779661016949152,
-  "roc_auc": 0.6766695902769077
+  "n_samples": 2654,
+  "class_dist_buggy": 0.3458929917106255,
+  "test_accuracy": 0.678
 }
