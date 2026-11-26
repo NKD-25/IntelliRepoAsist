@@ -1,135 +1,200 @@
 """Feature extraction for the bug-proneness model.
 
-Every file being reviewed is reduced to a fixed-length numeric feature
-vector. The names here must match ``artifacts/feature_config.json`` produced
-by the training script so that loaded models are applied to identical
-columns.
+Every changed file is reduced to a fixed-length numeric vector. All
+features are computed **from the diff alone** (plus the custom AST
+detectors run on the reconstructed new content), so the exact same numbers
+are available at training time (historic commits) and at review time
+(a live PR diff). Nothing depends on git history or full-file checkouts
+that the review service cannot see.
+
+Feature groups
+--------------
+- **Size**: lines added/deleted, hunks, new-file flag, add ratio, how many
+  files the change touches.
+- **Path**: test file, ``__init__``, directory depth.
+- **Added-line content**: guard clauses, exception handling, ``None``
+  checks, comments ... the patterns that bug fixes typically add.
+- **Deleted-line content**: what the change removes.
+- **Structure**: complexity / nesting / definitions in the changed code.
+- **Security**: findings from the custom static-analysis detectors.
+
+The names must match ``artifacts/feature_config.json`` produced by
+``app.ml.train`` so a loaded model is applied to identical columns.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from app.diff_parser import FileChange
 from app.schemas import Issue, Metrics
 
-# Canonical feature name list. Order here defines DataFrame column order used
-# by training. Keep in sync with the heuristic in model.py.
+# Canonical feature order. Training builds its matrix in this order and the
+# model is refused at load time if the saved list differs.
 FEATURE_NAMES: list[str] = [
+    # size
     "lines_added",
     "lines_deleted",
     "hunk_count",
     "is_new_file",
+    "lines_ratio",  # added / max(added + deleted, 1)
+    "files_in_change",
+    # path
+    "is_test_file",
+    "is_init_file",
+    "path_depth",
+    # added-line content
+    "added_if",
+    "added_try_except",
+    "added_raise",
+    "added_return",
+    "added_none_check",
+    "added_comment",
+    "added_def",
+    "added_import",
+    # deleted-line content
+    "deleted_if",
+    "deleted_def",
+    "deleted_comment",
+    # structure of the changed code
     "cyclomatic_complexity",
     "nesting_depth",
-    "sloc",
-    "num_imports",
     "num_functions",
     "num_classes",
+    # security
     "risky_api_count",
-    "has_eval_exec",
-    "has_unsafe_yaml",
-    "has_hardcoded_secret",
-    "has_unsafe_deserialization",
-    "has_sql_injection",
-    "churn_30d",
-    "churn_90d",
-    "num_authors_30d",
-    "bug_count_6m",
-    "lines_ratio",  # added / max(added+deleted, 1)
 ]
 
-# Default history values used when no history is available.
-DEFAULT_HISTORY: dict[str, float] = {
-    "churn_30d": 0.0,
-    "churn_90d": 0.0,
-    "num_authors_30d": 0.0,
-    "bug_count_6m": 0.0,
+# Issue types produced by the custom detectors in app.static_analysis.
+SECURITY_ISSUE_TYPES = {
+    "sql_injection",
+    "unsafe_yaml",
+    "dangerous_eval",
+    "dangerous_input",
+    "dangerous_shell",
+    "hardcoded_secret",
+    "unsafe_deserialization",
 }
+
+_IF_RE = re.compile(r"^\s*(if|elif)\b")
+_TRY_RE = re.compile(r"^\s*(try\s*:|except\b|finally\s*:)")
+_RAISE_RE = re.compile(r"^\s*raise\b")
+_RETURN_RE = re.compile(r"^\s*return\b")
+_NONE_RE = re.compile(r"\bis\s+(not\s+)?None\b|[!=]=\s*None\b")
+_COMMENT_RE = re.compile(r"^\s*#")
+_DEF_RE = re.compile(r"^\s*(async\s+)?def\s")
+_IMPORT_RE = re.compile(r"^\s*(import|from)\s+\S+")
+_DECISION_RE = re.compile(r"^\s*(if|elif|for|while|except|with)\b|\band\b|\bor\b")
+_CLASS_RE = re.compile(r"^\s*class\s")
+
+
+def _changed_lines(file_change: FileChange) -> tuple[list[str], list[str]]:
+    """Return (added, deleted) code lines without their +/- markers."""
+    added: list[str] = []
+    deleted: list[str] = []
+    for hunk in file_change.hunks:
+        for line in hunk.new_lines:
+            if line.startswith("+") and not line.startswith("+++"):
+                added.append(line[1:])
+            elif line.startswith("-") and not line.startswith("---"):
+                deleted.append(line[1:])
+    return added, deleted
+
+
+def _count(regex: re.Pattern[str], lines: list[str]) -> float:
+    return float(sum(1 for ln in lines if regex.search(ln)))
+
+
+def _is_test_path(path: str) -> bool:
+    p = path.replace("\\", "/").lower()
+    name = p.rsplit("/", 1)[-1]
+    return (
+        name.startswith("test_")
+        or name.endswith("_test.py")
+        or name == "conftest.py"
+        or "/tests/" in f"/{p}"
+        or "/test/" in f"/{p}"
+        or "/testing/" in f"/{p}"
+    )
+
+
+def _lines_ratio(added: int, deleted: int) -> float:
+    total = added + deleted
+    return added / total if total > 0 else 0.0
+
+
+def _nesting_depth(lines: list[str]) -> float:
+    """Deepest indentation level (4-space units) among changed code lines."""
+    depth = 0
+    for ln in lines:
+        if not ln.strip() or _COMMENT_RE.match(ln):
+            continue
+        expanded = ln.expandtabs(4)
+        indent = len(expanded) - len(expanded.lstrip(" "))
+        depth = max(depth, indent // 4)
+    return float(depth)
 
 
 def extract_features(
     file_change: FileChange,
-    issues: list[Issue],
-    metrics: Metrics,
-    history: dict[str, Any] | None = None,
+    issues: list[Issue] | None = None,
+    metrics: Metrics | None = None,  # kept for API compatibility; unused
+    history: dict[str, Any] | None = None,  # kept for API compatibility; unused
+    files_in_change: int = 1,
 ) -> dict[str, float]:
-    """Build the canonical feature dict for a changed file.
+    """Build the canonical feature dict for one changed file.
 
     Args:
         file_change: Parsed diff entry for the file.
-        issues: All static-analysis findings for the file's new content.
-        metrics: Structure metrics (complexity, sloc, etc.).
-        history: Optional dict with keys churn_30d, churn_90d,
-            num_authors_30d, bug_count_6m.
+        issues: Static-analysis findings for the file's new content.
+        metrics: Ignored. Structure features are derived from the diff
+            itself so training and inference agree exactly.
+        history: Ignored (history is not observable at review time).
+        files_in_change: Number of code files touched by the same commit/PR.
 
     Returns:
         A dict with exactly ``FEATURE_NAMES`` keys mapped to floats.
     """
-    history = {**DEFAULT_HISTORY, **(history or {})}
-
-    issue_types = {i.type for i in issues}
-    has_eval_exec = any(
-        t in {"dangerous_eval", "dangerous_input"} for t in issue_types
-    ) or bool(
-        _has_eval_exec_from_source(file_change)
-    )
+    issues = issues or []
+    added, deleted = _changed_lines(file_change)
+    path = file_change.path or ""
+    code_added = [ln for ln in added if ln.strip() and not _COMMENT_RE.match(ln)]
 
     features: dict[str, float] = {
-        "lines_added": float(file_change.lines_added),
-        "lines_deleted": float(file_change.lines_deleted),
+        "lines_added": float(len(added)),
+        "lines_deleted": float(len(deleted)),
         "hunk_count": float(file_change.hunk_count),
         "is_new_file": float(file_change.is_new_file),
-        "cyclomatic_complexity": float(metrics.cyclomatic_complexity or 0),
-        "nesting_depth": float(metrics.nesting_depth),
-        "sloc": float(metrics.sloc or 0),
-        "num_imports": float(metrics.num_imports or 0),
-        "num_functions": float(metrics.num_functions or 0),
-        "num_classes": float(metrics.num_classes or 0),
-        "risky_api_count": float(metrics.risky_api_count),
-        "has_eval_exec": float(has_eval_exec),
-        "has_unsafe_yaml": float("unsafe_yaml" in issue_types),
-        "has_hardcoded_secret": float("hardcoded_secret" in issue_types),
-        "has_unsafe_deserialization": float(
-            "unsafe_deserialization" in issue_types
+        "lines_ratio": _lines_ratio(len(added), len(deleted)),
+        "files_in_change": float(max(1, files_in_change)),
+        "is_test_file": float(_is_test_path(path)),
+        "is_init_file": float(path.endswith("__init__.py")),
+        "path_depth": float(path.replace("\\", "/").count("/")),
+        "added_if": _count(_IF_RE, added),
+        "added_try_except": _count(_TRY_RE, added),
+        "added_raise": _count(_RAISE_RE, added),
+        "added_return": _count(_RETURN_RE, added),
+        "added_none_check": _count(_NONE_RE, added),
+        "added_comment": _count(_COMMENT_RE, added),
+        "added_def": _count(_DEF_RE, added),
+        "added_import": _count(_IMPORT_RE, added),
+        "deleted_if": _count(_IF_RE, deleted),
+        "deleted_def": _count(_DEF_RE, deleted),
+        "deleted_comment": _count(_COMMENT_RE, deleted),
+        "cyclomatic_complexity": float(
+            sum(len(_DECISION_RE.findall(ln)) for ln in code_added)
         ),
-        "has_sql_injection": float("sql_injection" in issue_types),
-        "churn_30d": float(history.get("churn_30d", 0)),
-        "churn_90d": float(history.get("churn_90d", 0)),
-        "num_authors_30d": float(history.get("num_authors_30d", 0)),
-        "bug_count_6m": float(history.get("bug_count_6m", 0)),
-        "lines_ratio": _lines_ratio(file_change),
+        "nesting_depth": _nesting_depth(added),
+        "num_functions": _count(_DEF_RE, added),
+        "num_classes": _count(_CLASS_RE, added),
+        "risky_api_count": float(
+            sum(1 for i in issues if i.type in SECURITY_ISSUE_TYPES)
+        ),
     }
-
-    # Guard: always return exactly FEATURE_NAMES in FEATURE_NAMES order.
     return {name: features[name] for name in FEATURE_NAMES}
 
 
 def feature_vector(features: dict[str, float]) -> list[float]:
     """Return features as a list aligned to FEATURE_NAMES."""
-    return [features[name] for name in FEATURE_NAMES]
-
-
-def _lines_ratio(file_change: FileChange) -> float:
-    added = file_change.lines_added
-    deleted = file_change.lines_deleted
-    total = added + deleted
-    if total <= 0:
-        return 0.0
-    return added / total
-
-
-def _has_eval_exec_from_source(file_change: FileChange) -> bool:
-    """Fallback: peek at the reconstructed source for eval/exec calls."""
-    from app.static_analysis import analyze_source
-
-    content = file_change.new_content()
-    if not content.strip():
-        return False
-    issues, _ = analyze_source(content)
-    return any(i.type in {"dangerous_eval", "dangerous_input"} for i in issues)
-
-
-def history_defaults() -> dict[str, float]:
-    """Return a copy of DEFAULT_HISTORY."""
-    return dict(DEFAULT_HISTORY)
+    return [float(features.get(name, 0.0)) for name in FEATURE_NAMES]

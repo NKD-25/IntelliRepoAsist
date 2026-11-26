@@ -101,6 +101,12 @@ async def run_review(
 
     file_changes = diff_parser.parse_diff(diff)
     reports: list[FileReport] = []
+    # Same definition as training: code files touched by this change.
+    files_in_change = sum(
+        1
+        for fc in file_changes
+        if not (fc.is_binary or fc.is_deleted_file) and fc.path.endswith(".py")
+    )
 
     for fc in file_changes:
         if fc.is_binary or fc.is_deleted_file:
@@ -113,7 +119,9 @@ async def run_review(
         issues, metrics = await run_static_analysis(content, path=fc.path)
         metrics = _apply_diff_metrics(metrics, fc)
 
-        features = feat.extract_features(fc, issues, metrics)
+        features = feat.extract_features(
+            fc, issues, metrics, files_in_change=files_in_change
+        )
         bug_proneness = model_api.predict_bug_proneness(features)
 
         reports.append(

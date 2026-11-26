@@ -11,7 +11,7 @@ integration. Fully Dockerized for Render / Railway.
 - **Static analysis** — bandit + pylint + radon plus in-house AST detectors for
   SQL injection, unsafe `yaml.load`, `eval`/`exec`/`os.system`/
   `subprocess(shell=True)`, hardcoded secrets, and unsafe `pickle`/`marshal`.
-- **ML bug-proneness** — GradientBoosting/RandomForest classifier with a
+- **ML bug-proneness** — tuned Random Forest classifier (commit-grouped evaluation) with a
   documented heuristic fallback when no model is trained.
 - **LLM summaries** — Groq (chat model set via `GROQ_MODEL`, e.g. `openai/gpt-oss-120b`) with a deterministic offline
   fallback; clean interface for switching to Claude or other providers.
@@ -116,25 +116,47 @@ docker run --rm -p 8000:8000 --env-file .env intelligent-code-review
 
 Health check: `curl http://localhost:8000/health`
 
-## Training the model
+## Training the model (Random Forest)
 
 ```bash
+# collect from GitHub (cached + resumable in artifacts/raw_commits.jsonl.gz) and train
 export GITHUB_TOKEN=ghp_...
-python -m app.ml.train \
-    --repos fastapi/fastapi,psf/requests,pallets/flask \
-    --output-dir artifacts \
-    --max-files-per-repo 200
+python -m app.ml.train --repos fastapi/fastapi,psf/requests,pallets/flask --commits-per-repo 250
+
+# retrain offline from the cached diffs (e.g. after changing features)
+python -m app.ml.train --rebuild-features
+
+# retrain from an existing dataset.jsonl
+python -m app.ml.train --dataset artifacts/dataset.jsonl
 ```
 
-**Labeling heuristics.** A commit is treated as a *bug fix* when its message
-matches `fix`, `bug`, `issue #`, `patch`, `error`, `crash`, `defect`, `fault`,
-`resolve`, or `repair`. Files it touches get `is_buggy=1`; other recent
-commits supply negative samples. Features are computed from the diff + current
-code; history features are approximated from per-commit stats.
+**Features (25, diff-only).** Size (lines added/deleted, hunks, new file,
+add ratio, files in the change), path (test file, `__init__`, depth),
+added-line patterns (`if`, `try/except`, `raise`, `return`, `None` checks,
+comments, `def`, imports), deleted-line patterns, structure of the changed
+code (decision points, nesting, defs/classes) and security findings from the
+custom AST detectors. Every feature is computed from the diff alone, so the
+model sees exactly the same inputs at training time and when reviewing a PR.
 
-**Limitations.** Message-based labeling is noisy and history is approximated
-(no git clone). For production data, collect from `scripts/collect_dataset.py`
-and label from issue trackers with high confidence, then retrain.
+**Labels.** From the commit subject: `fix`/`bug`/`crash`/`regression`/
+`broken`/`wrong`... or a `BUG:` / gitmoji bug tag → `is_buggy=1`. Fixes to
+typos, docs, lint, formatting, CI or tests, and reverts, are dropped as
+ambiguous. Django's `Fixed #N --` ticket prefix is ignored (it is used for
+features too). Everything else → `is_buggy=0`. Merge commits are skipped.
+
+**Training.** `RandomForestClassifier`, tuned by randomized search with
+`StratifiedGroupKFold` (grouped by commit, scored by ROC-AUC). The hold-out
+test set is also grouped by commit, so files from one commit never leak
+between train and test. The flagging threshold is chosen by max-F1 on
+out-of-fold training predictions. A leave-one-repo-out check measures how
+well the model transfers to unseen projects. The final model is refit on all
+rows. Metrics, best parameters and the threshold are stored in
+`artifacts/feature_config.json`; plots (confusion matrix, ROC/PR curves,
+permutation importance) go to `artifacts/reports/`.
+
+**Limitations.** Commit-message labels are a noisy proxy (SZZ-style): the
+model learns "does this change look like a bug fix". Treat scores as a
+review-priority signal, not a verdict.
 
 ## Deploying
 

@@ -38,7 +38,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("repo_list", help="Path to YAML/JSON file with a 'repos' key.")
     parser.add_argument("--output", required=True, help="Output .jsonl path.")
-    parser.add_argument("--max-files-per-repo", type=int, default=200)
+    parser.add_argument("--commits-per-repo", "--max-files-per-repo", type=int,
+                        default=250, dest="max_files_per_repo",
+                        help="Recent commits to examine per repo.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args(argv)
 
@@ -58,7 +60,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     samples = collect_dataset(
-        repos, max_files_per_repo=args.max_files_per_repo, seed=args.seed
+        repos, commits_per_repo=args.max_files_per_repo, seed=args.seed
     )
 
     output = Path(args.output)

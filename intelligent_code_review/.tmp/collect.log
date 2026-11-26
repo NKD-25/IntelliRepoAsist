@@ -1,0 +1,30 @@
+fastapi/fastapi: 250 commits listed, 129 labelled
+psf/requests: 250 commits listed, 183 labelled
+pallets/flask: 250 commits listed, 142 labelled
+pydantic/pydantic: 250 commits listed, 229 labelled
+python/mypy: 250 commits listed, 244 labelled
+django/django: 250 commits listed, 241 labelled
+pandas-dev/pandas: 250 commits listed, 179 labelled
+urllib3/urllib3: 250 commits listed, 234 labelled
+pallets/click: 250 commits listed, 118 labelled
+pypa/pip: 250 commits listed, 148 labelled
+boto/boto3: 250 commits listed, 174 labelled
+matplotlib/matplotlib: 250 commits listed, 78 labelled
+scikit-learn/scikit-learn: 250 commits listed, 219 labelled
+ansible/ansible: 250 commits listed, 222 labelled
+psycopg/psycopg: 250 commits listed, 119 labelled
+Fetching 2659 new diffs (0 cached) ...
+  200/2659
+  400/2659
+  600/2659
+  800/2659
+  1000/2659
+  1200/2659
+  1400/2659
+  1600/2659
+  1800/2659
+  2000/2659
+  2200/2659
+  2400/2659
+  2600/2659
+raw commits: 2659

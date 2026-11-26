@@ -1,0 +1,10 @@
+[NbConvertApp] Converting notebook CE1_dataset_and_models.ipynb to notebook
+D:\git_project_cv\gitRepoAsist\IntelliRepoAsist\intelligent_code_review\.venv\Lib\site-packages\zmq\_future.py:718: RuntimeWarning: Proactor event loop does not implement add_reader family of methods required for zmq. Registering an additional selector thread for add_reader support via tornado. Use `asyncio.set_event_loop_policy(WindowsSelectorEventLoopPolicy())` to avoid this warning.
+  self._get_loop()
+[IPKernelApp] WARNING | Kernel is running over TCP without encryption. All communication (including code and outputs) is sent in plain text and is susceptible to eavesdropping. Use IPC transport or launch with kernel manager-provisioned CurveZMQ keys to enable transport encryption.
+Traceback (most recent call last):
+  File [35m"D:\git_project_cv\gitRepoAsist\IntelliRepoAsist\intelligent_code_review\.venv\Lib\site-packages\joblib\externals\loky\backend\resource_tracker.py"[0m, line [35m386[0m, in [35mmain[0m
+    del [31mcache[rtype][0m[1;31m[name][0m
+        [31m~~~~~~~~~~~~[0m[1;31m^^^^^^[0m
+[1;35mKeyError[0m: [35m'C:\\Users\\nishc\\AppData\\Local\\Temp\\joblib_memmapping_folder_12076_4eeec1f9d6e04884bf7b67320d6388b5_ae7040cdf77c4bfd8c8367158917662e'[0m
+[NbConvertApp] Writing 708114 bytes to CE1_dataset_and_models.ipynb

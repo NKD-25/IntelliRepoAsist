@@ -93,8 +93,12 @@ def _print_fancy(result) -> None:
     print("=" * 72)
     print("FILES")
     print("=" * 72)
+    from app.ml.model import decision_threshold, is_high_risk
+
+    print(f"  (model {result.model_version}, flag threshold {decision_threshold():.2f})")
     for f in result.files:
-        print(f"\n  {f.path}  —  bug proneness: {f.bug_proneness:.3f}")
+        flag = "  [HIGH RISK]" if is_high_risk(f.bug_proneness) else ""
+        print(f"\n  {f.path}  —  bug proneness: {f.bug_proneness:.3f}{flag}")
         print(
             f"      lines +{f.metrics.lines_added}/-{f.metrics.lines_deleted}"
             f", hunks: {f.metrics.hunk_count}"

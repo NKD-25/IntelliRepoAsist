@@ -51,9 +51,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dataset", default="artifacts/dataset.jsonl",
                         help="Dataset file to grow (JSONL).")
     parser.add_argument("--output-dir", default="artifacts")
-    parser.add_argument("--max-files-per-repo", type=int, default=200)
-    parser.add_argument("--model-type", choices=["gradient_boosting", "random_forest"],
-                        default="gradient_boosting")
+    parser.add_argument("--commits-per-repo", "--max-files-per-repo", type=int,
+                        default=250, dest="max_files_per_repo",
+                        help="Recent commits to examine per repo.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args(argv)
 
@@ -77,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     fresh = collect_dataset(
-        repos, max_files_per_repo=args.max_files_per_repo, seed=args.seed
+        repos, commits_per_repo=args.max_files_per_repo, seed=args.seed
     )
 
     # 3. Merge, new wins.
@@ -98,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
 
     # 4. Retrain and persist.
     train(list(merged.values()), Path(args.output_dir),
-          model_type=args.model_type, seed=args.seed)
+          seed=args.seed)
     return 0
 
 

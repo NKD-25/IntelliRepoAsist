@@ -9,7 +9,7 @@ back to a small, deterministic heuristic:
                             + 0.3*(lines_added/50))
 
 The heuristic is deliberately documented and inspectable; it is replaced by
-the trained GradientBoostingClassifier once ``python -m app.ml.train`` runs.
+the trained RandomForestClassifier once ``python -m app.ml.train`` runs.
 """
 
 from __future__ import annotations
@@ -24,7 +24,8 @@ from app.ml.features import FEATURE_NAMES, feature_vector
 
 logger = logging.getLogger(__name__)
 
-_MODEL_VERSION_TRAINED = "v1.0-trained"
+_MODEL_VERSION_TRAINED = "v2.0-random-forest"
+_DEFAULT_THRESHOLD = 0.5
 _MODEL_VERSION_HEURISTIC = "v1.0-heuristic"
 
 _model = None
@@ -64,7 +65,10 @@ def _load_model() -> None:
                 len(FEATURE_NAMES),
             )
             _model = None
-        _model_version = _MODEL_VERSION_TRAINED
+            _feature_config = None
+            _model_version = _MODEL_VERSION_HEURISTIC
+            return
+        _model_version = _feature_config.get("model_version", _MODEL_VERSION_TRAINED)
         logger.info("Loaded trained model version %s", _model_version)
     except Exception as exc:  # pragma: no cover - defensive
         logger.exception("Failed to load model: %s", exc)
@@ -111,21 +115,37 @@ def predict_bug_proneness(features: dict[str, float]) -> float:
     _load_model()
     if _model is not None:
         try:
-            vector = feature_vector(features)
+            import pandas as pd
+
+            # Named columns match the DataFrame the forest was fitted on.
+            vector = pd.DataFrame([feature_vector(features)], columns=FEATURE_NAMES)
             # Model might be a classifier (predict_proba) or a regression.
             proba = getattr(_model, "predict_proba", None)
             if proba is not None:
-                predicted = proba([vector])[0]
+                predicted = proba(vector)[0]
                 # Binary classifier -> probability of positive class.
                 if len(predicted) > 1:
                     return round(float(predicted[1]), 4)
                 return round(float(predicted[0]), 4)
             # Regressor path.
-            pred = _model.predict([vector])[0]
+            pred = _model.predict(vector)[0]
             return round(max(0.0, min(1.0, float(pred))), 4)
         except Exception as exc:  # pragma: no cover - defensive
             logger.exception("Prediction failed (%s); using heuristic.", exc)
     return heuristic_bug_proneness(features)
+
+
+def decision_threshold() -> float:
+    """Probability above which a file is flagged as likely buggy."""
+    _load_model()
+    if _feature_config and _model is not None:
+        return float(_feature_config.get("threshold", _DEFAULT_THRESHOLD))
+    return _DEFAULT_THRESHOLD
+
+
+def is_high_risk(probability: float) -> bool:
+    """True when ``probability`` crosses the trained decision threshold."""
+    return probability >= decision_threshold()
 
 
 def model_info() -> dict:
@@ -136,6 +156,8 @@ def model_info() -> dict:
         "model_version": _model_version,
         "artifact_dir": str(settings.model_dir),
         "algorithm": _feature_config.get("algorithm") if _feature_config else None,
+        "threshold": decision_threshold(),
+        "test_metrics": _feature_config.get("test_metrics") if _feature_config else None,
     }
 
 

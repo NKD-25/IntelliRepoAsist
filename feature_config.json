@@ -1,0 +1,41 @@
+{
+  "model_version": "v2.0-random-forest",
+  "algorithm": "RandomForestClassifier",
+  "feature_names": [
+    "lines_added",
+    "lines_deleted",
+    "hunk_count",
+    "is_new_file",
+    "lines_ratio",
+    "files_in_change",
+    "is_test_file",
+    "is_init_file",
+    "path_depth",
+    "added_if",
+    "added_try_except",
+    "added_raise",
+    "added_return",
+    "added_none_check",
+    "added_comment",
+    "added_def",
+    "added_import",
+    "deleted_if",
+    "deleted_def",
+    "deleted_comment",
+    "cyclomatic_complexity",
+    "nesting_depth",
+    "num_functions",
+    "num_classes",
+    "risky_api_count"
+  ],
+  "threshold": 0.4841,
+  "best_params": {
+    "n_estimators": 800,
+    "min_samples_leaf": 1,
+    "max_features": "log2",
+    "max_depth": 8,
+    "class_weight": "balanced"
+  },
+  "test_roc_auc": 0.7509,
+  "sklearn_version": "1.9.0"
+}
